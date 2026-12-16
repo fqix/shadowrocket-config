@@ -20,17 +20,17 @@ Shadowrocket 配置在使用中遇到的运行时问题与排查方法。配置�
 |---|---|
 | 移除 block-quic 仍慢 | QUIC 屏蔽不背锅——all-proxy 只拦走代理的 QUIC |
 | 移除 BlockHttpDNS 后恢复 | HTTPDNS 被 REJECT → App 回落系统 DNS 前的超时等待是元凶 |
-| 美团主域被 ACL4SSR 覆盖走直连 | 流量未漏走代理，无需改分流规则 |
+| 美团主域被上游规则集覆盖走直连 | 流量未漏走代理，无需改分流规则 |
 
 **教训**：App（尤其国内大厂 App）卡顿时，先查 `BlockHttpDNS` 拦截——它置于 `[Rule]` 最前、拦截面最大，且症状（卡顿而非断流）容易被误判为网络或分流问题。
 
 ## `dns-server` 中境外 DoH 未实际生效（DNS 泄漏实测）
 
-**背景**：issue #2 质疑 `dns-server` 混排「国内 UDP + 境外 DoH」的写法：若 Shadowrocket 并发竞速，明文 UDP 几乎恒快于 DoH，DoH 起不到防污染作用，反而让 Cloudflare/Google 看到国内直连域名的查询。该行为无官方文档背书（Surge 语义是「配置加密 DNS 后明文服务器不再用于普通域名」，与 Shadowrocket 实测不符），需实测裁决。
+**背景**：[上游 issue #2](https://github.com/DuskWander87/shadowrocket-config/issues/2) 质疑 `dns-server` 混排「国内 UDP + 境外 DoH」的写法：若 Shadowrocket 并发竞速，明文 UDP 几乎恒快于 DoH，DoH 起不到防污染作用，反而让 Cloudflare/Google 看到国内直连域名的查询。该行为无官方文档背书（Surge 语义是「配置加密 DNS 后明文服务器不再用于普通域名」，与 Shadowrocket 实测不符），需实测裁决。
 
-**测试方法**：用 DNS 泄漏测试站（dnsleaktest.com Extended test）观察权威 NS 侧的 resolver 名单。原理：测试站解析**唯一随机子域名**，缓存必然 miss，本地每一路参与查询的 DNS 服务器都必然去问权威 NS、留下出口 IP 记录——**权威侧名单 = 实际参与查询的完整名单**，比翻本地日志可靠。关键前置：给测试站临时加 `DOMAIN-SUFFIX,dnsleaktest.com,DIRECT` 规则，让解析发生在本地 `dns-server`，而非落 `FINAL` 被代理远端解析。
+上游用 dnsleaktest.com 的 Extended test 请求随机子域名，记录权威 DNS 看到的递归解析器出口。测试前临时添加 `DOMAIN-SUFFIX,dnsleaktest.com,DIRECT`，让测试域名使用本地 DNS。出口列表只反映这次测试能观察到的结果。
 
-**结果**（两轮，上海电信家宽）：
+**上游测试结果**（两轮，上海电信家宽）：
 
 | 轮次 | `dns-server` 配置 | 权威侧 resolver |
 |---|---|---|
@@ -39,14 +39,11 @@ Shadowrocket 配置在使用中遇到的运行时问题与排查方法。配置�
 
 **结论**：
 
-1. **两个境外 DoH 从未参与任何查询**——若参与过，随机子域名必然在权威侧留下它们的出口 IP。1.1.1.1/8.8.8.8 的 443 从国内直连不稳，DoH 建连大概率从未成功。属死配置，已移除（`shadowrocket.conf` 的 `dns-server` 仅保留阿里/腾讯，`[Host]` 中配套的 `dns.google` bootstrap 映射一并移除）。
-2. **防污染实际由规则层承担**，与 DNS 服务器选择无关：IP 规则全带 `no-resolve`，境外域名不经本地解析，落 `FINAL` 后由 `force-remote-dns` 交代理远端解析。
-3. **本地明文 UDP 解析对运营商可见**是固有属性（测试中权威侧出现上海电信出口 IP）。其中 `180.153.91.x` 倾向为阿里/DNSPod 在电信 IDC 的托管节点（与公开部署信息吻合，DNSPod 出口在去掉 `119.29.29.29` 后即消失），也不排除运营商介入明文查询，未做进一步裁决——无论哪种情况均不影响上述结论与处置。
-4. 顺带修正注释措辞：CDN 调度准来自公共 DNS **按递归源 IP 调度**，普通客户端的 UDP 查询并不携带 ECS。
+1. 上游在这两轮测试中没有观察到 Cloudflare 或 Google DoH 出口。本配置随上游移除了两条 DoH 地址和 `dns.google` 的静态映射。不同网络下的测试结果可能不同。
+2. IP 规则带 `no-resolve`，避免为匹配 IP 段而解析域名。`force-remote-dns` 写在 `FINAL` 上。Bybit 等提前命中的域名需单独检查解析路径。
+3. 本地 UDP 查询未加密。上游在权威 DNS 侧看到上海电信出口，未能据此确定运营商是否介入解析。
 
-**遗留风险**：**代理节点域名是唯一必须本地解析的境外域名**（明文 UDP 有被污染的理论风险，症状为连不上节点）。缓解：节点用纯 IP，或在 `[Host]` 中静态映射节点域名（命中映射即跳过 DNS 查询，连查询都不发）。
-
-**教训**：判断 DNS 配置是否生效，**别看配置宣称什么，看权威侧谁查过**——随机子域名泄漏测试一次给出完整的 resolver 名单，本地日志只能看到「谁赢了」，看不到「谁根本没上场」。
+如果代理节点使用域名，连接前可能需要本地解析。排查连接问题时可检查解析结果，必要时在个人配置的 `[Host]` 中临时映射到已核实的地址。
 
 ## 影视聚合站视频无法播放（第三方资源域名未收录）
 
@@ -61,16 +58,16 @@ Shadowrocket 配置在使用中遇到的运行时问题与排查方法。配置�
 | `p.jisuts.com` | 视频分片（`.ts`） |
 | `img.jisuimage.com` | 封面图 |
 
-这些资源域的 **NS 在阿里云（`vip7/vip8.alidns.com`），但 A 记录指向境外 IP**（如 `185.34.146.254`）。它们未被任何规则集收录，于是：
+这些资源域的 **NS 在阿里云（`vip7/vip8.alidns.com`），但 A 记录指向境外 IP**（如 `185.34.146.254`）。上游排查时，配置尚未收录这些资源域。
 
 1. `GEOIP,CN,DIRECT,no-resolve` **带 `no-resolve`，不会为域名触发 DNS 解析**，直接跳过
-2. 请求落到最末的 `MATCH` → 走代理（美国节点）
+2. 请求落到最末的 `FINAL` → 走「地区选择」（默认美国）
 3. **服务端拒绝来自代理的连接，TLS 握手直接失败**（实测 `SEC_E_ILLEGAL_MESSAGE`）
 4. 视频加载不出来
 
 关代理时家宽 IP 直连，服务端放行（实测 HTTP 200），故能正常播放。
 
-**处置**：三个资源域已收录至 `rules/ChinaDirect.list` 末尾特例区。
+**处置**：当前[直连补充表](../rules/ChinaDirect.list) 已包含站点和三个资源域。遇到相同问题时，先刷新配置及规则集，再检查实际请求域名和命中的策略。
 
 ### 关键机制：`no-resolve` 决定了「域名是否被收录」才是分水岭
 
@@ -78,12 +75,12 @@ Shadowrocket 配置在使用中遇到的运行时问题与排查方法。配置�
 
 ```
 GEOIP,CN,DIRECT,no-resolve     ← 不解析域名
-MATCH,<代理组>                  ← 一切未匹配的落这里
+FINAL,地区选择,force-remote-dns  ← 其他流量走所选地区
 ```
 
 `no-resolve` 的含义是**不为了匹配 IP 规则而触发 DNS 解析**。因此：
 
-> 任何**域名**请求，只要不在 `ChinaDirect` / `ChinaDomain` / `ChinaMedia` 等**域名类规则集**里，**无论解析到国内还是境外 IP，都会直接落到 `MATCH` 走代理**。
+> 任何**域名**请求，只要不在 `geosite cn` 等**域名类规则集**里，**无论解析到国内还是境外 IP，都会落到 `FINAL` 走代理**。
 
 也就是说，一个域名走不走代理，取决于**它有没有被域名规则集收录**，而不取决于它的 IP 归属。这与「国内 IP 直连」的直觉相反，是本类问题的认识起点。
 
@@ -186,7 +183,7 @@ GET /html5/?access_token=…（无 #）       → 200 OK   ← 带完整 query�
 | 现象 | 实际含义 |
 |---|---|
 | 日志只有 `DIRECT`，无代理/拦截行 | 连接确实直连且已建立；出错在应用层报文的 URL 形态，路由决策全程正常 |
-| 命中的规则与其他客户端一致 | 域名由上游 `ChinaDomain.list` 的 `DOMAIN-SUFFIX,cn` 给出直连，规则层未参与 |
+| 命中的规则与其他客户端一致 | 上游案例中两个客户端均为直连。本分支使用 MetaCubeX 的 `geosite cn` 和直连补充表，可在日志中核对实际命中项 |
 | 关代理即恢复 | 关代理后客户端按规范剥离 fragment，请求行变为 `/html5/` |
 
 > 开启代理改变的不只是路由，还可能是**请求报文本身**。只查规则文件与 IP 归属覆盖不到后一类。
@@ -197,4 +194,4 @@ GET /html5/?access_token=…（无 #）       → 200 OK   ← 带完整 query�
 ^http://(www\.)?eshouhou\.cn/html5/ https://www.eshouhou.cn/html5/ 302
 ```
 
-HTTPS 下代理只看到 `CONNECT host:443`，请求路径在 TLS 内由浏览器构造，fragment 必然被剥离，问题从根上绕开。该站对 `/html5/` 不做 HTTP→HTTPS 跳转（`http` 与 `https` 均返回 200），这一跳只能由客户端侧完成。应急替代是临时关闭代理访问。
+上游测试时，该站的 HTTP 和 HTTPS 入口均返回 200，因此在客户端配置了跳转。更新后可在微信中重新打开原链接，确认页面跳转到 HTTPS 且加载到预期的子页面。
