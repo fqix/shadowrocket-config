@@ -76,6 +76,7 @@ https://cdn.jsdelivr.net/gh/fqix/shadowrocket-config@main/shadowrocket.conf
 | 文件 | 用途 |
 |---|---|
 | [`rules/bybit.list`](rules/bybit.list) | 合并 [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/classical/bybit.list) 与 [wuleaves](https://github.com/wuleaves/bybit-loon-rules/blob/c8043ebbc176299e73e23295308213989f7ac742/rules/Bybit.list) 的 Bybit 规则，手动去重并保留原匹配类型 |
+| [`rules/bybit.mrs`](rules/bybit.mrs) | 由 `rules/bybit.list` 编译的 Mihomo `domain` 格式二进制规则集 |
 | [`rules/ChinaDirect.list`](rules/ChinaDirect.list) | 国内域名直连补充表，随[上游仓库](https://github.com/DuskWander87/shadowrocket-config)同步 |
 
 新增域名前建议先用 `domain-verify` skill 确认归属，避免误添加抢注域名。

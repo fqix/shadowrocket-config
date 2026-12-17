@@ -14,6 +14,7 @@ Shadowrocket（iOS）代理分流配置。核心策略：国内域名/IP 直连�
 |------|------|---------|
 | `shadowrocket.conf` | Shadowrocket 主配置（DNS、Proxy Group、Rule、URL Rewrite） | 手改 |
 | `rules/bybit.list` | 正式版和日本单节点版共用的 Bybit 域名表 | 手动合并上游并去重 |
+| `rules/bybit.mrs` | Mihomo `domain` 二进制规则集 | 随 `rules/bybit.list` 重新编译（`mihomo convert-ruleset domain text`） |
 | `diagnostics/Bybit-JP-only.conf` | Bybit 日本单节点版 | 与正式配置同步，保留独立的 `BybitJP` 组 |
 | `rules/ChinaDirect.list` | 国内直连补充表 | 随上游合并更新 |
 | `v2rayn/` | v2rayN 端配置（已停止维护） | 不再维护，见 [docs/v2rayn.md](docs/v2rayn.md) |
