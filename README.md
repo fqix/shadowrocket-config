@@ -1,6 +1,6 @@
 # Shadowrocket 防 DNS 泄露配置
 
-基于 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat) 规则集的 Shadowrocket 配置文件，普通代理流量默认走美国，Bybit 单独走日本。
+基于 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat) 规则集的 Shadowrocket 配置文件，普通代理流量默认走美国，Bybit 单独走韩国。
 
 ## 订阅链接
 
@@ -28,7 +28,7 @@ https://cdn.jsdelivr.net/gh/fqix/shadowrocket-config@main/shadowrocket.conf
 4. 配置生效后，规则集会自动从远端拉取（首次加载需联网）
 5. 首页选中美国节点，将「全局路由」设为「配置」。在「代理分组」→「地区选择」中可切换美国、日本、韩国或新加坡
 
-正式版的 Bybit 流量固定走「日本」组，不受「地区选择」影响。如需固定使用 `日本1-1.5x`，可订阅[日本单节点版](https://raw.githubusercontent.com/fqix/shadowrocket-config/main/diagnostics/Bybit-JP-only.conf)。
+正式版的 Bybit 流量固定走「韩国」组，不受「地区选择」影响。如需固定使用 `日本1-1.5x`，可订阅[日本单节点版](https://raw.githubusercontent.com/fqix/shadowrocket-config/main/diagnostics/Bybit-JP-only.conf)。
 
 ## 核心特性
 
@@ -47,7 +47,7 @@ https://cdn.jsdelivr.net/gh/fqix/shadowrocket-config@main/shadowrocket.conf
 
 | 序号 | 策略 | 规则 | 说明 |
 |---|---|---|---|
-| 1 | 日本 | [Bybit 域名表](rules/bybit.list) | 优先匹配，使用日本组当前节点 |
+| 1 | 韩国 | [Bybit 域名表](rules/bybit.list) | 优先匹配，使用韩国组当前节点 |
 | 2 | DIRECT | 局域网 | meta `geosite/geoip private`（含 Tailscale `100.64.0.0/10`） |
 | 3 | DIRECT | Apple / App Store | meta `geosite apple`，**美区账号不清楚是否有风险** |
 | 4 | REJECT | 广告域名 | meta `category-ads-all` |

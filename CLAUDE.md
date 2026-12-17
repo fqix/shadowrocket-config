@@ -31,7 +31,7 @@ Shadowrocket（iOS）代理分流配置。核心策略：国内域名/IP 直连�
 `shadowrocket.conf` 的 `[Rule]` 按 `Bybit → 私有地址 → Apple → 广告 → 直连补充表 → 国内域名/IP → GEOIP,CN → FINAL` 自上而下匹配。
 
 - 先匹配 `category-ads-all`，防止直连补充表覆盖已有的广告拦截。
-- 正式版的 Bybit 规则指向日本组，日本单节点版指向 `BybitJP`。地区选择默认走美国组。四个地区组都使用 `3x-ui,use=true` 限定订阅来源，再用 `policy-regex-filter` 匹配节点名称。倍率筛选由订阅服务完成。配置中不写入私人节点或订阅地址。
+- 正式版的 Bybit 规则指向韩国组，日本单节点版指向 `BybitJP`。地区选择默认走美国组。四个地区组都使用 `3x-ui,use=true` 限定订阅来源，再用 `policy-regex-filter` 匹配节点名称。倍率筛选由订阅服务完成。配置中不写入私人节点或订阅地址。
 - **`FINAL` 必须置于末尾** —— 它匹配一切流量，一旦前移会吞掉后续所有规则，分流形同虚设。
 
 ### IPv6 保持彻底关闭
